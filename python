@@ -1,0 +1,70 @@
+import pandas as pd
+import numpy as np
+
+# -----------------------------
+# 1. SIMULAÇÃO DOS DADOS
+# -----------------------------
+
+np.random.seed(42)
+
+# 7 dias de dados, 24h cada
+hours = pd.date_range("2025-01-01", periods=24*7, freq="H")
+
+dados = []
+
+for ts in hours:
+    hora = ts.hour
+    
+    # Consumo base (kWh)
+    if 8 <= hora <= 18:  
+        # horário comercial
+        consumo = np.random.normal(18, 3)
+        
+        # Pico de uso 12h às 14h
+        if 12 <= hora <= 14:
+            consumo += np.random.normal(6, 2)
+    else:
+        # fora do expediente
+        consumo = np.random.normal(5, 1)
+        
+        # madrugada com consumo quase zerado
+        if hora >= 22 or hora <= 5:
+            consumo -= np.random.normal(2, 0.5)
+    
+    consumo = max(consumo, 0.5)  # nunca negativo
+    dados.append([ts, round(consumo, 2)])
+
+df = pd.DataFrame(dados, columns=["timestamp", "consumo_kWh"])
+
+
+# -----------------------------
+# 2. ANÁLISE DOS DADOS
+# -----------------------------
+
+# Faixa de horários fora do expediente
+fora_expediente = list(range(0, 8)) + list(range(19, 24))
+
+# Tabela com indicadores
+tabela_resumo = pd.DataFrame({
+    "Indicador": [
+        "Pico máximo de consumo (kWh)",
+        "Horário do pico",
+        "Consumo médio fora do expediente (kWh)",
+        "Maior consumo fora do expediente (kWh)",
+        "Variação média diária (desvio padrão)"
+    ],
+    "Valor": [
+        df.consumo_kWh.max(),
+        df.loc[df.consumo_kWh.idxmax(), "timestamp"],
+        round(df[df.timestamp.dt.hour.isin(fora_expediente)].consumo_kWh.mean(), 2),
+        round(df[df.timestamp.dt.hour.isin(fora_expediente)].consumo_kWh.max(), 2),
+        round(df.groupby(df.timestamp.dt.date).consumo_kWh.mean().std(), 2)
+    ]
+})
+
+# Exibir resultados
+print("\n=== AMOSTRA DOS DADOS SIMULADOS ===")
+print(df.head())
+
+print("\n=== INDICADORES DE ANÁLISE ===")
+print(tabela_resumo)
